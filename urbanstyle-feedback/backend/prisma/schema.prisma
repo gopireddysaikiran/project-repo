@@ -1,0 +1,136 @@
+// This is your Prisma schema file
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// Stores table
+model Store {
+  id           Int        @id @default(autoincrement()) @map("store_id")
+  storeCode    String     @unique @map("store_code") @db.VarChar(20)
+  storeName    String     @map("store_name") @db.VarChar(100)
+  location     String?    @db.VarChar(200)
+  region       String?    @db.VarChar(50)
+  managerEmail String?    @map("manager_email") @db.VarChar(100)
+  isActive     Boolean    @default(true) @map("is_active")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  
+  feedback     Feedback[]
+  users        User[]
+
+  @@map("stores")
+}
+
+// Feedback table
+model Feedback {
+  id                  String    @id @default(uuid()) @map("feedback_id")
+  storeId             Int?      @map("store_id")
+  
+  // Customer Information
+  customerName        String?   @map("customer_name") @db.VarChar(100)
+  customerEmail       String?   @map("customer_email") @db.VarChar(100)
+  customerPhone       String?   @map("customer_phone") @db.VarChar(20)
+  
+  // Feedback Details - ENTERPRISE FIELDS
+  source              String    @db.VarChar(50)  // Website / In-Store QR / Email / Social Media
+  purchaseChannel     String?   @map("purchase_channel") @db.VarChar(30)  // In-Store / Online / No Purchase
+  productCategory     String?   @map("product_category") @db.VarChar(50)  // Clothing / Footwear / Accessories / Multiple / N/A
+  orderIdBillNumber   String?   @map("order_id_bill_number") @db.VarChar(100)  // Order ID / Bill Number
+  
+  // Rating & Feedback
+  rating              Int?      // Overall Experience Rating (1-5)
+  feedbackType        String    @map("feedback_type") @db.VarChar(30)  // Complaint / Suggestion / Compliment / General
+  category            String    @db.VarChar(50)  // Product / Service / Store Experience / Delivery
+  feedbackText        String    @map("feedback_text") @db.Text  // Feedback Comment
+  
+  // Experience & Follow-up
+  experienceSentiment String?   @map("experience_sentiment") @db.VarChar(30)  // Very Satisfied / Satisfied / Neutral / Dissatisfied / Very Dissatisfied
+  requestFollowup     Boolean   @default(false) @map("request_followup")  // Yes / No
+  
+  // AI-generated fields
+  sentiment           String?   @db.VarChar(20)
+  sentimentScore      Float?    @map("sentiment_score")
+  aiSummary           String?   @map("ai_summary") @db.Text
+  aiSuggestedResponse String?   @map("ai_suggested_response") @db.Text
+  keyThemes           Json?     @map("key_themes")
+  
+  // Metadata
+  urgencyLevel        String?   @map("urgency_level") @db.VarChar(20)
+  status              String    @default("new") @db.VarChar(30)
+  assignedTo          String?   @map("assigned_to") @db.VarChar(100)
+  internalNotes       String?   @map("internal_notes") @db.Text
+  
+  // Timestamps
+  submittedAt         DateTime  @map("submitted_at")  // Submission Date & Time (auto)
+  processedAt         DateTime? @map("processed_at")
+  respondedAt         DateTime? @map("responded_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+  
+  store               Store?    @relation(fields: [storeId], references: [id])
+  responses           FeedbackResponse[]
+
+  @@index([storeId])
+  @@index([submittedAt(sort: Desc)])
+  @@index([sentiment])
+  @@index([status])
+  @@index([category])
+  @@index([feedbackType])
+  @@index([experienceSentiment])
+  @@map("feedback")
+}
+
+// Feedback responses table
+model FeedbackResponse {
+  id              String   @id @default(uuid()) @map("response_id")
+  feedbackId      String   @map("feedback_id")
+  responseText    String   @map("response_text") @db.Text
+  responseChannel String   @map("response_channel") @db.VarChar(50)
+  respondedBy     String   @map("responded_by") @db.VarChar(100)
+  responseType    String   @map("response_type") @db.VarChar(30)
+  createdAt       DateTime @default(now()) @map("created_at")
+  
+  feedback        Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+
+  @@map("feedback_responses")
+}
+
+// Users table (for admin authentication)
+model User {
+  id           String    @id @default(uuid()) @map("user_id")
+  email        String    @unique @db.VarChar(100)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  fullName     String    @map("full_name") @db.VarChar(100)
+  role         String    @db.VarChar(30)
+  storeId      Int?      @map("store_id")
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLogin    DateTime? @map("last_login")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  
+  store        Store?    @relation(fields: [storeId], references: [id])
+
+  @@map("users")
+}
+
+// Audit log table
+model AuditLog {
+  id         BigInt   @id @default(autoincrement()) @map("log_id")
+  entityType String   @map("entity_type") @db.VarChar(50)
+  entityId   String   @map("entity_id") @db.VarChar(100)
+  action     String   @db.VarChar(50)
+  userId     String?  @map("user_id") @db.VarChar(100)
+  userEmail  String?  @map("user_email") @db.VarChar(100)
+  changes    Json?
+  ipAddress  String?  @map("ip_address") @db.VarChar(45)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([entityType, entityId])
+  @@index([createdAt(sort: Desc)])
+  @@map("audit_log")
+}
